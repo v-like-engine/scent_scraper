@@ -16,6 +16,8 @@ from sqlalchemy import (
     Text,
     LargeBinary,
     Index,
+    Table,
+    Boolean,
 )
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, sessionmaker, Session
@@ -217,3 +219,95 @@ def get_db_manager() -> DatabaseManager:
     if db_manager is None:
         return init_db()
     return db_manager
+
+
+# Collection and Review models
+
+# Association table for collections and fragrances
+collection_fragrances = Table(
+    'collection_fragrances',
+    Base.metadata,
+    Column('collection_id', Integer, ForeignKey('collections.id')),
+    Column('fragrance_id', Integer, ForeignKey('fragrances.id')),
+    Column('added_at', DateTime, default=datetime.utcnow)
+)
+
+
+class Collection(Base):
+    """User fragrance collections."""
+
+    __tablename__ = "collections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    is_public = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    fragrances = relationship(
+        'Fragrance',
+        secondary=collection_fragrances,
+        backref='collections'
+    )
+
+    def __repr__(self):
+        return f"<Collection(id={self.id}, name='{self.name}', user='{self.user_id}')>"
+
+
+class FragranceReview(Base):
+    """User reviews for fragrances."""
+
+    __tablename__ = "fragrance_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fragrance_id = Column(Integer, ForeignKey('fragrances.id'), nullable=False)
+    user_id = Column(String(255), nullable=False, index=True)
+    rating = Column(Float, nullable=False)  # 1-5 scale
+    review_text = Column(Text, nullable=True)
+    longevity_rating = Column(Integer, nullable=True)  # 1-5
+    sillage_rating = Column(Integer, nullable=True)  # 1-5
+    season_tags = Column(Text, nullable=True)  # JSON array
+    occasion_tags = Column(Text, nullable=True)  # JSON array
+    helpful_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    fragrance = relationship('Fragrance', backref='reviews')
+
+    __table_args__ = (
+        Index('ix_fragrance_reviews_fragrance_id', 'fragrance_id'),
+        Index('ix_fragrance_reviews_user_id', 'user_id'),
+    )
+
+    def get_season_tags(self) -> List[str]:
+        """Parse season_tags JSON field."""
+        if self.season_tags:
+            try:
+                return json.loads(self.season_tags)
+            except json.JSONDecodeError:
+                return []
+        return []
+
+    def set_season_tags(self, tags: List[str]):
+        """Set season_tags as JSON string."""
+        self.season_tags = json.dumps(tags)
+
+    def get_occasion_tags(self) -> List[str]:
+        """Parse occasion_tags JSON field."""
+        if self.occasion_tags:
+            try:
+                return json.loads(self.occasion_tags)
+            except json.JSONDecodeError:
+                return []
+        return []
+
+    def set_occasion_tags(self, tags: List[str]):
+        """Set occasion_tags as JSON string."""
+        self.occasion_tags = json.dumps(tags)
+
+    def __repr__(self):
+        return f"<FragranceReview(id={self.id}, fragrance_id={self.fragrance_id}, rating={self.rating})>"

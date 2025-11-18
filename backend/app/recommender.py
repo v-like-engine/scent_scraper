@@ -468,6 +468,237 @@ class FragranceRecommender:
 
         return query.all()
 
+    def recommend_by_context(
+        self,
+        season: Optional[str] = None,
+        occasion: Optional[str] = None,
+        time_of_day: Optional[str] = None,
+        gender: Optional[str] = None,
+        limit: int = 10
+    ) -> List[Tuple[Fragrance, float, str]]:
+        """
+        Recommend fragrances based on context (season, occasion, time).
+
+        Args:
+            season: Season (spring/summer/fall/winter)
+            occasion: Occasion (office/casual/date/evening/sport/formal)
+            time_of_day: Time (morning/afternoon/evening/night)
+            gender: Gender preference (male/female/unisex)
+            limit: Maximum number of results
+
+        Returns:
+            List of (Fragrance, score, explanation) tuples
+        """
+        from app.note_families import (
+            get_note_families_for_notes,
+            calculate_family_distribution,
+            get_seasonal_recommendation_boost,
+            get_occasion_recommendation_boost,
+            SEASON_PROFILES,
+            OCCASION_PROFILES,
+            TIME_PROFILES,
+            calculate_profile_match
+        )
+
+        # Get all fragrances
+        query = self.db.query(Fragrance)
+
+        # Filter by gender if specified
+        if gender:
+            query = query.filter(
+                or_(
+                    Fragrance.gender == gender,
+                    Fragrance.gender == 'unisex'
+                )
+            )
+
+        fragrances = query.all()
+
+        if not fragrances:
+            return []
+
+        results = []
+
+        for fragrance in fragrances:
+            # Get all notes
+            all_notes = []
+            for position in ['top', 'heart', 'base']:
+                notes = fragrance.get_notes_by_position(position)
+                all_notes.extend([n.name for n in notes])
+
+            if not all_notes:
+                continue
+
+            # Calculate family distribution
+            family_dist = calculate_family_distribution(all_notes)
+
+            # Calculate context match score
+            score = 0.0
+            explanation_parts = []
+            weight_count = 0
+
+            if season and season.lower() in SEASON_PROFILES:
+                seasonal_score = calculate_profile_match(family_dist, SEASON_PROFILES[season.lower()])
+                score += seasonal_score
+                weight_count += 1
+                explanation_parts.append(f"{season} ({seasonal_score:.0%} match)")
+
+            if occasion and occasion.lower() in OCCASION_PROFILES:
+                occasion_score = calculate_profile_match(family_dist, OCCASION_PROFILES[occasion.lower()])
+                score += occasion_score
+                weight_count += 1
+                explanation_parts.append(f"{occasion} ({occasion_score:.0%} match)")
+
+            if time_of_day and time_of_day.lower() in TIME_PROFILES:
+                time_score = calculate_profile_match(family_dist, TIME_PROFILES[time_of_day.lower()])
+                score += time_score
+                weight_count += 1
+                explanation_parts.append(f"{time_of_day} ({time_score:.0%} match)")
+
+            if weight_count > 0:
+                score = score / weight_count
+                explanation = "Great for: " + ", ".join(explanation_parts)
+                results.append((fragrance, score, explanation))
+
+        # Sort by score
+        results.sort(key=lambda x: x[1], reverse=True)
+
+        return results[:limit]
+
+    def analyze_user_profile(self, session_id: str) -> Dict:
+        """
+        Analyze user's preference patterns.
+
+        Args:
+            session_id: User session ID
+
+        Returns:
+            Dict with user preference analysis
+        """
+        from app.note_families import get_note_families_for_notes
+
+        # Get liked fragrances (rating >= 4)
+        preferences = self.get_user_preferences(session_id, min_rating=4)
+
+        if not preferences:
+            return {
+                'total_likes': 0,
+                'favorite_families': {},
+                'favorite_brands': {},
+                'favorite_notes': {},
+                'average_rating': 0
+            }
+
+        # Collect notes from liked fragrances
+        all_notes = []
+        brands = []
+        ratings = []
+
+        for pref in preferences:
+            fragrance = self.get_fragrance_by_id(pref.fragrance_id)
+            if fragrance:
+                brands.append(fragrance.brand)
+                ratings.append(pref.rating)
+
+                for position in ['top', 'heart', 'base']:
+                    notes = fragrance.get_notes_by_position(position)
+                    all_notes.extend([n.name for n in notes])
+
+        # Analyze note families
+        family_counts = get_note_families_for_notes(all_notes)
+
+        # Analyze brands
+        brand_counts = {}
+        for brand in brands:
+            brand_counts[brand] = brand_counts.get(brand, 0) + 1
+
+        # Analyze individual notes
+        note_counts = {}
+        for note in all_notes:
+            note_counts[note] = note_counts.get(note, 0) + 1
+
+        return {
+            'total_likes': len(preferences),
+            'favorite_families': dict(sorted(family_counts.items(), key=lambda x: x[1], reverse=True)[:5]),
+            'favorite_brands': dict(sorted(brand_counts.items(), key=lambda x: x[1], reverse=True)[:5]),
+            'favorite_notes': dict(sorted(note_counts.items(), key=lambda x: x[1], reverse=True)[:10]),
+            'average_rating': sum(ratings) / len(ratings) if ratings else 0
+        }
+
+    def get_complementary_fragrances(
+        self,
+        fragrance_id: int,
+        limit: int = 5
+    ) -> List[Tuple[Fragrance, str]]:
+        """
+        Recommend complementary fragrances (for layering or collection diversity).
+
+        Args:
+            fragrance_id: Reference fragrance ID
+            limit: Maximum number of results
+
+        Returns:
+            List of (Fragrance, explanation) tuples
+        """
+        from app.note_families import (
+            get_note_families_for_notes,
+            get_complementary_notes,
+            NOTE_FAMILIES
+        )
+
+        fragrance = self.get_fragrance_by_id(fragrance_id)
+        if not fragrance:
+            return []
+
+        # Get notes from reference fragrance
+        all_notes = []
+        for position in ['top', 'heart', 'base']:
+            notes = fragrance.get_notes_by_position(position)
+            all_notes.extend([n.name for n in notes])
+
+        # Get family distribution
+        current_families = get_note_families_for_notes(all_notes)
+
+        # Find fragrances with complementary profiles
+        # (different but harmonious note families)
+        all_fragrances = self.db.query(Fragrance).filter(
+            Fragrance.id != fragrance_id
+        ).all()
+
+        results = []
+
+        for candidate in all_fragrances:
+            cand_notes = []
+            for position in ['top', 'heart', 'base']:
+                notes = candidate.get_notes_by_position(position)
+                cand_notes.extend([n.name for n in notes])
+
+            if not cand_notes:
+                continue
+
+            cand_families = get_note_families_for_notes(cand_notes)
+
+            # Check for complementary families
+            # Fragrances should have SOME overlap but also bring new elements
+            overlap = set(current_families.keys()) & set(cand_families.keys())
+            unique_to_cand = set(cand_families.keys()) - set(current_families.keys())
+
+            if len(overlap) > 0 and len(unique_to_cand) > 0:
+                # Good candidate: shares some families but adds new ones
+                unique_families = list(unique_to_cand)[:2]
+                explanation = f"Complements with: {', '.join(unique_families)}"
+
+                # Calculate complementarity score (balance of overlap and novelty)
+                score = (len(overlap) * 0.4) + (len(unique_to_cand) * 0.6)
+
+                results.append((candidate, explanation, score))
+
+        # Sort by complementarity score
+        results.sort(key=lambda x: x[2], reverse=True)
+
+        # Return without score
+        return [(frag, exp) for frag, exp, _ in results[:limit]]
+
 
 def test_recommender():
     """Test recommendation engine."""

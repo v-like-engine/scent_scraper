@@ -259,6 +259,72 @@ class ErrorResponse(BaseModel):
     status_code: int
 
 
+# Contextual recommendation schemas
+class ContextualRecommendRequest(BaseModel):
+    """Request schema for contextual recommendations."""
+    season: Optional[str] = Field(None, pattern="^(spring|summer|fall|winter)$")
+    occasion: Optional[str] = Field(None, pattern="^(office|casual|date|evening|sport|formal)$")
+    time_of_day: Optional[str] = Field(None, pattern="^(morning|afternoon|evening|night)$")
+    gender: Optional[str] = Field(None, pattern="^(male|female|unisex)$")
+    limit: int = Field(10, ge=1, le=50)
+
+
+class FragranceWithExplanation(BaseModel):
+    """Schema for fragrance with explanation."""
+    fragrance: FragranceResponse
+    score: float = Field(..., ge=0.0, le=1.0)
+    explanation: str
+
+
+class ContextualRecommendationResponse(BaseModel):
+    """Schema for contextual recommendation results."""
+    recommendations: List[FragranceWithExplanation]
+    total: int
+    context: Dict[str, Optional[str]]
+
+
+# User profile analysis schemas
+class UserProfileAnalysis(BaseModel):
+    """Schema for user profile analysis."""
+    total_likes: int
+    favorite_families: Dict[str, int]
+    favorite_brands: Dict[str, int]
+    favorite_notes: Dict[str, int]
+    average_rating: float
+
+
+# Complementary fragrance schemas
+class ComplementaryFragrance(BaseModel):
+    """Schema for complementary fragrance."""
+    fragrance: FragranceResponse
+    explanation: str
+
+
+class ComplementaryFragrancesResponse(BaseModel):
+    """Schema for complementary fragrances response."""
+    fragrances: List[ComplementaryFragrance]
+    reference: FragranceResponse
+
+
+# Advanced filter schemas
+class AdvancedFilterRequest(BaseModel):
+    """Schema for advanced filtering."""
+    query: Optional[str] = None
+    brands: Optional[List[str]] = None
+    perfumers: Optional[List[str]] = None
+    gender: Optional[str] = Field(None, pattern="^(male|female|unisex)$")
+    year_min: Optional[int] = Field(None, ge=1900, le=2030)
+    year_max: Optional[int] = Field(None, ge=1900, le=2030)
+    rating_min: Optional[float] = Field(None, ge=1.0, le=5.0)
+    rating_max: Optional[float] = Field(None, ge=1.0, le=5.0)
+    longevity_min: Optional[float] = Field(None, ge=1.0, le=5.0)
+    sillage_min: Optional[float] = Field(None, ge=1.0, le=5.0)
+    required_notes: Optional[List[str]] = None
+    excluded_notes: Optional[List[str]] = None
+    note_families: Optional[List[str]] = None
+    limit: int = Field(20, ge=1, le=100)
+
+
 # Health check schema
 class HealthCheck(BaseModel):
     """Schema for health check response."""
