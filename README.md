@@ -8,18 +8,28 @@ A comprehensive fragrance recommendation system that scrapes fragrance data from
 
 ## Features
 
-### 🔍 Search & Discovery
-- Search fragrances by name or brand
-- Browse popular fragrances
-- View detailed fragrance information
-- See main accords and note pyramids
+### 🔍 Advanced Search & Discovery
+- **Simple Search**: Search fragrances by name or brand
+- **Advanced Filtering**: Multi-criteria search with filters for:
+  - Brand, perfumer, gender
+  - Year range, rating range
+  - Longevity and sillage levels
+  - Required/excluded notes
+  - Note families
+- **Browse**: Explore popular fragrances
+- **Detailed Views**: Complete fragrance information with pyramids and accords
+- **Auto-complete**: Quick note, brand, and perfumer suggestions
 
-### 🎯 Recommendation Engine
+### 🎯 Advanced Recommendation Engine
 - **Content-Based Filtering**: Find similar fragrances using note similarity
 - **Embedding-Based Similarity**: Semantic similarity using sentence transformers
 - **Custom Pyramid Search**: Build your own scent pyramid to find matches
 - **Preference-Based**: Get recommendations based on liked/disliked fragrances
 - **Hybrid Recommendations**: Combine multiple signals for better results
+- **Contextual Recommendations**: Get suggestions based on season, occasion, or time of day
+- **Note Family Analysis**: 13 note families (citrus, floral, woody, oriental, etc.)
+- **Complementary Fragrances**: Find fragrances perfect for layering or collection diversity
+- **User Profile Analysis**: Understand your fragrance preferences and patterns
 
 ### 🌐 Web Scraping
 - Ethical scraping from Fragrantica with rate limiting
@@ -168,19 +178,27 @@ Once the backend is running, visit http://localhost:8000/docs for interactive AP
 ### Key Endpoints
 
 #### Search
-- `GET /api/search/fragrances?q=query` - Search fragrances
+- `GET /api/search/fragrances?q=query` - Simple search by name/brand
 - `GET /api/search/autocomplete?q=query` - Get autocomplete suggestions
+- `POST /api/search/advanced` - Advanced multi-criteria search
+- `GET /api/search/brands` - List all brands
+- `GET /api/search/perfumers` - List all perfumers
+- `GET /api/search/notes` - List all fragrance notes
 
 #### Recommendations
-- `GET /api/recommend/similar/{id}` - Get similar fragrances
-- `POST /api/recommend/by-pyramid` - Recommend by custom pyramid
-- `POST /api/recommend/by-preferences` - Recommend by user preferences
-- `POST /api/recommend/hybrid` - Hybrid recommendations
+- `GET /api/recommend/similar/{id}` - Get similar fragrances by embedding
+- `POST /api/recommend/by-pyramid` - Recommend by custom note pyramid
+- `POST /api/recommend/by-preferences` - Recommend based on liked fragrances
+- `POST /api/recommend/hybrid` - Hybrid content + collaborative filtering
+- `POST /api/recommend/by-context` - **NEW** Contextual recommendations (season/occasion/time)
+- `GET /api/recommend/complementary/{id}` - **NEW** Get complementary fragrances for layering
+- `GET /api/recommend/profile/{session_id}` - **NEW** Analyze user preference patterns
 
 #### Fragrances
 - `GET /api/fragrances/{id}` - Get fragrance details
 - `POST /api/fragrances/scrape` - Scrape and add new fragrance
-- `POST /api/fragrances/preferences` - Add user preference
+- `POST /api/fragrances/preferences` - Add user preference (like/dislike)
+- `GET /api/fragrances/preferences/{session_id}` - Get user preferences
 - `GET /api/fragrances/stats/database` - Get database statistics
 
 ## Project Structure
@@ -262,6 +280,25 @@ scent_scraper/
 - Combines content-based and collaborative filtering
 - Configurable weighting (alpha parameter)
 - Best overall performance
+
+#### Contextual Recommendations (NEW)
+- Analyzes note families (13 categories: citrus, floral, woody, etc.)
+- Seasonal profiles (spring/summer/fall/winter)
+- Occasion matching (office, date, evening, sport, formal)
+- Time of day optimization (morning, afternoon, evening, night)
+- Returns recommendations with contextual explanations
+
+#### Complementary Fragrances (NEW)
+- Identifies fragrances that complement a given fragrance
+- Perfect for layering or building a diverse collection
+- Balances familiar notes with new olfactory elements
+- Explains what makes each fragrance complementary
+
+#### User Profile Analysis (NEW)
+- Analyzes preference patterns from liked fragrances
+- Identifies favorite note families, brands, and individual notes
+- Provides insights into olfactory preferences
+- Enables personalized recommendations
 
 ## Ethical Considerations
 
